@@ -1,5 +1,5 @@
 --------------------------------------------------------------------------------
-#+ Genero Genero Library Functions - by Neil J Martin ( neilm@4js.com )
+#+ General Genero Library Functions - by Neil J Martin ( neilm@4js.com )
 #+ This library is intended as an example of useful library code for use with
 #+ Genero 4.01 and above
 #+
@@ -414,45 +414,6 @@ FUNCTION g2_error() RETURNS()
 		CALL g2_errPopup(l_err)
 	END IF
 
-END FUNCTION
---------------------------------------------------------------------------------
-#+ Splash Screen
-#+
-#+ @param l_dur > 0 for sleep then close, 0=just open window, -1=close window
-#+ @param l_splashImage Image file name
-#+ @param l_w Image Width
-#+ @param l_h Image Height
-#+ @return Nothing.
-FUNCTION g2_splash(l_dur SMALLINT, l_splashImage STRING, l_w SMALLINT, l_h SMALLINT) RETURNS()
-	DEFINE f, g, n om.DomNode
-
-	IF l_dur = -1 THEN
-		CLOSE WINDOW splash
-		GL_DBGMSG(3, "Close splash.")
-		RETURN
-	END IF
-
-	GL_DBGMSG(3, "Open splash.")
-	OPEN WINDOW splash AT 1, 1 WITH 1 ROWS, 1 COLUMNS ATTRIBUTE(STYLE = "default noborder dialog2 bg_white")
-	LET f = ui.Window.getCurrent().createForm("splash").getNode()
-	LET g = f.createChild("Grid")
-	LET n = g.createChild("Image")
-	CALL n.setAttribute("name", "logo")
-	CALL n.setAttribute("style", "noborder")
-	CALL n.setAttribute("image", l_splashImage)
-	CALL n.setAttribute("posY", "0")
-	CALL n.setAttribute("posX", "0")
-	CALL n.setAttribute("height", l_h || "px")
-	CALL n.setAttribute("width", l_w || "px")
-	CALL n.setAttribute("stretch", "both")
-	CALL n.setAttribute("autoScale", "1")
-	CALL ui.Interface.refresh()
-
-	IF l_dur > 0 THEN
-		SLEEP l_dur
-		CLOSE WINDOW splash
-		GL_DBGMSG(3, "Close splash.")
-	END IF
 END FUNCTION
 --------------------------------------------------------------------------------
 #+ Sleep that handles SIGINT

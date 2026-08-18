@@ -22,6 +22,8 @@ IMPORT util
 &include "g2_debug.inc"
 
 CONSTANT C_CUSTOM_DB_FILE = "custom_db_enc4.json"
+# Session name used by CONNECT TO, so DISCONNECT does not need the full specification string.
+CONSTANT C_CONNECTION_NAME = "g2_db"
 # Informix
 CONSTANT DEF_DBDRIVER = "dbmifx9x"
 CONSTANT DEF_DBSPACE  = "rootdbs"
@@ -116,6 +118,30 @@ FUNCTION (this dbInfo) g2_connect(l_dbName STRING) RETURNS()
 	CALL this.g2_getCustomDBInfo()
 	GL_DBGMSG(0, SFMT("Database: %1 Driver: %2 Type: %3 Source: %4 CFG: %5 Serial Emu: %6 Errd: %7", this.name, this.driver, this.type, this.source, this.db_cfg, this.serial_emu, this.serial_errd))
 
+-- Credentials from the environment. DBUSER / DBPASS go in the USER ... USING ...
+-- clause of CONNECT TO, which wins over the custom configuration file and over
+-- the dbi.database.<name>.username / .password entries of FGLPROFILE.
+-- DBPASS = "TOKEN" gets an AWS RDS token, as the configuration file does.
+	LET l_msg = fgl_getenv("DBUSER")
+	IF l_msg IS NOT NULL AND l_msg != " " THEN
+		LET this.db_user = l_msg
+		LET this.db_cfg  = SFMT("%1 + DBUSER", this.db_cfg)
+	END IF
+	LET l_msg = fgl_getenv("DBPASS")
+	IF l_msg IS NOT NULL AND l_msg != " " THEN
+		LET this.db_passwd = l_msg
+		LET this.db_cfg    = SFMT("%1 + DBPASS", this.db_cfg)
+	END IF
+	IF this.db_user IS NOT NULL THEN
+		IF this.db_passwd = "TOKEN" THEN
+			LET this.db_passwd = g2_get_aws_token(this.source, this.db_user)
+			IF this.db_passwd IS NULL THEN
+				CALL g2_core.g2_winMessage("Error", "Failed to get a token for the DB connection!", "exclamation")
+			END IF
+		END IF
+		GL_DBGMSG(0, SFMT("DB User: %1 Password: %2", this.db_user, IIF(this.db_passwd IS NULL, "not set", "set")))
+	END IF
+
 	IF NOT this.use_custom THEN
 		CASE this.type
 			WHEN "pgs"
@@ -180,8 +206,8 @@ FUNCTION (this dbInfo) g2_connect(l_dbName STRING) RETURNS()
 			GL_DBGMSG(0, SFMT("DATABASE %1 ( Using: %2 Source: %3 ) ...", this.connection, this.driver, this.source))
 			DATABASE this.connection
 		ELSE
-			GL_DBGMSG(0, SFMT("CONNECT TO %1 USER %2 USING xxx", this.connection, this.db_user))
-			CONNECT TO this.connection USER this.db_user USING this.db_passwd
+			GL_DBGMSG(0, SFMT("CONNECT TO %1 AS %2 USER %3 USING xxx", this.connection, C_CONNECTION_NAME, this.db_user))
+			CONNECT TO this.connection AS C_CONNECTION_NAME USER this.db_user USING this.db_passwd
 		END IF
 		GL_DBGMSG(0, "Connected.")
 	CATCH

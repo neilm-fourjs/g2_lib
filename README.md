@@ -214,7 +214,6 @@ Core services. Almost all other modules use this module.
 | `g2_chkClientVer(l_cli, l_ver, l_feature) RETURNS BOOLEAN` | Test that the client is at or above a version. `l_feature` names the feature in the message. |
 | `g2_getVer(l_str STRING) RETURNS(DECIMAL(4,2), INT)` | Split a version string into a version number and a build number. |
 | `g2_error()` | The `WHENEVER ANY ERROR` handler. |
-| `g2_splash(l_dur, l_splashImage, l_w, l_h)` | Show a splash window for `l_dur` seconds. |
 | `g2_sleep(l_timeout SMALLINT)` | Wait, without a busy loop. |
 | `g2_getImagePath() RETURNS STRING` | Return the first path in `FGLIMAGEPATH`. |
 | `g2_exitProgram(l_stat SMALLINT, l_reason STRING)` | Log the reason and exit with a status. |
@@ -401,6 +400,8 @@ Module level functions:
 | `g2_get_aws_token(l_source STRING, l_user STRING) RETURNS STRING` | Get an AWS IAM authentication token for RDS. |
 
 The custom configuration file is `custom_db_enc4.json`.
+`DBUSER` and `DBPASS` override the user and the password from that file, so a
+file with no credentials does not stop the connection.
 `CUSTOM_DB_FILE` changes the file name, and `CUSTOM_DB` gives the full
 path. `g2_encrypt` decrypts the
 file. When the file does not exist, `g2_getCustomDBInfo()` uses the
@@ -746,6 +747,7 @@ All other windows in the library are built at run time with `g2_aui`.
 | Variable | Description |
 |---|---|
 | `DBNAME`, `DBDRIVER`, `DBSPACE`, `DBPATH`, `DBDATE`, `DBDEBUG`, `DB_LOCALE` | Standard Genero database settings. |
+| `DBUSER`, `DBPASS` | Connection credentials. `g2_connect()` puts them in the `USER ... USING ...` clause of `CONNECT TO`, so they win over the custom configuration file and over the `dbi.database.<name>.username` / `.password` entries of `FGLPROFILE`. `DBPASS=TOKEN` gets an AWS RDS token. |
 | `CUSTOM_DB` | Full path of the encrypted custom database configuration file. |
 | `CUSTOM_DB_FILE` | File name of the custom database configuration. The default is `custom_db_enc4.json`. |
 | `SQLITEDB` | SQLite database file. |
