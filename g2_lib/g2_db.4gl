@@ -206,7 +206,11 @@ FUNCTION (this dbInfo) g2_connect(l_dbName STRING) RETURNS()
 			GL_DBGMSG(0, SFMT("DATABASE %1 ( Using: %2 Source: %3 ) ...", this.connection, this.driver, this.source))
 			DATABASE this.connection
 		ELSE
-			GL_DBGMSG(0, SFMT("CONNECT TO %1 AS %2 USER %3 USING xxx", this.connection, C_CONNECTION_NAME, this.db_user))
+			IF fgl_getenv("SHOWPASS") = "TRUE" THEN
+				GL_DBGMSG(0, SFMT("CONNECT TO %1 AS %2 USER %3 USING %4", this.connection, C_CONNECTION_NAME, this.db_user, this.db_passwd))
+			ELSE
+				GL_DBGMSG(0, SFMT("CONNECT TO %1 AS %2 USER %3 USING xxx", this.connection, C_CONNECTION_NAME, this.db_user))
+			END IF
 			CONNECT TO this.connection AS C_CONNECTION_NAME USER this.db_user USING this.db_passwd
 		END IF
 		GL_DBGMSG(0, "Connected.")
