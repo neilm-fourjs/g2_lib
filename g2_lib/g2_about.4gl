@@ -1,7 +1,7 @@
 --------------------------------------------------------------------------------
 #+ Genero About Window - by Neil J Martin ( neilm@4js.com )
 #+ This library is intended as an example of useful library code for use with
-#+ Genero 4.01 and above
+#+ Genero 4.00 and above
 #+
 #+ No warrantee of any kind, express or implied, is included with this software;
 #+ use at your own risk, responsibility for damages (if any) to anyone resulting
@@ -9,6 +9,13 @@
 #+
 #+ No includes required.
 
+&ifdef gen320
+IMPORT FGL g2_appInfo
+IMPORT FGL g2_core
+IMPORT FGL g2_aui
+IMPORT FGL g2_util
+IMPORT FGL g2_db
+&else
 PACKAGE g2_lib
 -- IMPORT FGL g2_lib.* -- failed in GST?
 IMPORT FGL g2_lib.g2_appInfo
@@ -16,8 +23,11 @@ IMPORT FGL g2_lib.g2_core
 IMPORT FGL g2_lib.g2_aui
 IMPORT FGL g2_lib.g2_util
 IMPORT FGL g2_lib.g2_db
+&endif
 
 IMPORT util
+
+CONSTANT C_NOTHEME = "none"
 
 --------------------------------------------------------------------------------
 #+ Dynamic About Window
@@ -32,6 +42,7 @@ FUNCTION g2_about()
 	DEFINE y, l_width    SMALLINT
 	DEFINE l_labWidth    SMALLINT = 10
 	DEFINE l_json        TEXT
+	DEFINE l_theme       STRING
 
 	IF g2_core.m_appInfo.gver IS NULL THEN
 		LET g2_core.m_appInfo.gver = "build ", fgl_getversion()
@@ -206,6 +217,22 @@ FUNCTION g2_about()
 	CALL g2_aui.g2_addLabel(g, l_labWidth + 1, y, 0, g2_core.m_appInfo.cli_res, NULL, "black")
 	LET y = y + 1
 
+	-- This must be the last label in the group: the clipboard text pairs up the labels.
+	CALL g2_aui.g2_addLabel(g, 0, y, l_labWidth, LSTR("GBC Theme") || ":", "right", "black")
+	LET w = g.createChild("FormField")
+	CALL w.setAttribute("name", "formonly.theme")
+	CALL w.setAttribute("sqlTabName", "formonly")
+	CALL w.setAttribute("colName", "theme")
+	CALL w.setAttribute("notNull", "1")
+	LET w = w.createChild("ComboBox")
+	CALL w.setAttribute("posX", l_labWidth + 1)
+	CALL w.setAttribute("posY", y)
+	CALL w.setAttribute("width", 30)
+	CALL w.setAttribute("gridWidth", 30)
+	CALL w.setAttribute("comment", LSTR("Select the GBC theme"))
+	LET l_theme = loadThemes(w)
+	LET y       = y + 1
+
 	LET g = g.createChild("HBox")
 	CALL g.setAttribute("posY", y)
 	CALL g.setAttribute("gridWidth", l_width)
@@ -249,11 +276,16 @@ FUNCTION g2_about()
 		END IF
 	END FOR
 
-	MENU "Options"
+	DIALOG ATTRIBUTES(UNBUFFERED)
+		INPUT l_theme FROM theme ATTRIBUTES(WITHOUT DEFAULTS)
+			ON CHANGE theme
+				LET l_theme = setTheme(l_theme)
+		END INPUT
+
 		ON ACTION close
-			EXIT MENU
+			EXIT DIALOG
 		ON ACTION closeabout
-			EXIT MENU
+			EXIT DIALOG
 		ON ACTION showenv
 			CALL g2_aui.g2_showEnv()
 		ON ACTION showreadme
@@ -261,7 +293,7 @@ FUNCTION g2_about()
 		ON ACTION showlicence
 			CALL g2_aui.g2_showLicence()
 		ON ACTION copyabout
-			CALL ui.Interface.frontCall("standard", "cbset", l_info, y)
+			CALL ui.Interface.frontCall("standard", "cbset", l_info || NVL(l_theme, C_NOTHEME), y)
 		ON ACTION jsonabout
 			LOCATE l_json IN FILE "about.json"
 			LET l_json = util.JSON.stringify(g2_core.m_appInfo)
@@ -273,7 +305,67 @@ FUNCTION g2_about()
 			IF l_save IS NOT NULL THEN
 				CALL fgl_putfile("about.json", l_save)
 			END IF
-	END MENU
+
+			-- Tab on the only field ends the dialog. Keep the window open.
+		AFTER DIALOG
+			CONTINUE DIALOG
+	END DIALOG
 	CLOSE WINDOW about
 
 END FUNCTION
+--------------------------------------------------------------------------------
+#+ Load the themes that the GBC gives into a combobox.
+#+
+#+ @param l_cb The ComboBox node to load.
+#+ @return The name of the current theme, or C_NOTHEME if the client has no theme support.
+PRIVATE FUNCTION loadThemes(l_cb om.DomNode) RETURNS STRING
+	DEFINE l_themes DYNAMIC ARRAY OF RECORD
+		name       STRING,
+		title      STRING,
+		conditions DYNAMIC ARRAY OF STRING
+	END RECORD
+	DEFINE l_result STRING
+	DEFINE l_theme  STRING
+	DEFINE x        SMALLINT
+
+	TRY
+		CALL ui.Interface.frontCall("theme", "listThemes", [], [l_result])
+		CALL util.JSON.parse(l_result, l_themes)
+		CALL ui.Interface.frontCall("theme", "getCurrentTheme", [], [l_theme])
+	CATCH
+		CALL l_themes.clear()
+	END TRY
+
+	IF l_themes.getLength() = 0 THEN
+		CALL g2_aui.g2_addItem(l_cb, C_NOTHEME, LSTR("Not available"))
+		RETURN C_NOTHEME
+	END IF
+	FOR x = 1 TO l_themes.getLength()
+		CALL g2_aui.g2_addItem(l_cb, l_themes[x].name, NVL(l_themes[x].title, l_themes[x].name))
+	END FOR
+	RETURN l_theme
+END FUNCTION
+--------------------------------------------------------------------------------
+#+ Activate a GBC theme.
+#+
+#+ @param l_theme The name of the theme.
+#+ @return The name of the theme that is active after the call.
+PRIVATE FUNCTION setTheme(l_theme STRING) RETURNS STRING
+	DEFINE l_current STRING
+
+	IF l_theme IS NULL OR l_theme = C_NOTHEME THEN
+		RETURN l_theme
+	END IF
+	TRY
+		CALL ui.Interface.frontCall("theme", "setTheme", [l_theme], [])
+	CATCH
+		CALL g2_core.g2_errMsg(__FILE__, __LINE__, SFMT(%"Failed to set theme '%1': %2", l_theme, err_get(status)))
+	END TRY
+	TRY
+		CALL ui.Interface.frontCall("theme", "getCurrentTheme", [], [l_current])
+	CATCH
+		LET l_current = l_theme
+	END TRY
+	RETURN l_current
+END FUNCTION
+--------------------------------------------------------------------------------
